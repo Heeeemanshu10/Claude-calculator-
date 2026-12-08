@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Calculator</title>
+<style>
+  /* ---------- Theme tokens ---------- */
+  :root {
+    --bg: #f2f4f8;
+    --panel: #ffffff;
+    --display-bg: #e9edf5;
+    --text: #1b1f2a;
+    --muted: #5d6679;
+    --key-num: #ffffff;
+    --key-num-text: #1b1f2a;
+    --key-op: #e8efff;
+    --key-op-text: #1f4fd1;
+    --key-fn: #e4e7ee;
+    --key-fn-text: #2b3140;
+    --key-eq: #2f6bff;
+    --key-eq-text: #ffffff;
+    --accent: #2f6bff;
+    --danger: #c62828;
+    --shadow: 0 10px 30px rgba(20, 30, 60, 0.12);
+    --focus: #ff9f1c;
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #0f1218;
+    --panel: #181c25;
+    --display-bg: #111521;
+    --text: #eef1f7;
+    --muted: #9aa3b8;
+    --key-num: #232937;
+    --key-num-text: #eef1f7;
+    --key-op: #1f2a44;
+    --key-op-text: #8fb2ff;
+    --key-fn: #2a3040;
+    --key-fn-text: #d6dcea;
+    --key-eq: #3d7bff;
+    --key-eq-text: #ffffff;
+    --accent: #3d7bff;
+    --danger: #ff6b6b;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    --focus: #ffb84d;
+    color-scheme: dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1218;
+      --panel: #181c25;
+      --display-bg: #111521;
+      --text: #eef1f7;
+      --muted: #9aa3b8;
+      --key-num: #232937;
+      --key-num-text: #eef1f7;
+      --key-op: #1f2a44;
+      --key-op-text: #8fb2ff;
+      --key-fn: #2a3040;
+      --key-fn-text: #d6dcea;
+      --key-eq: #3d7bff;
+      --key-eq-text: #ffffff;
+      --accent: #3d7bff;
+      --danger: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      --focus: #ffb84d;
+      color-scheme: dark;
+    }
+  }
+
+  /* ---------- Base layout ---------- */
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .calculator {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--panel);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .topbar-group { display: flex; gap: 8px; align-items: center; }
+
+  .chip {
+    border: none;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--key-fn);
+    color: var(--key-fn-text);
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.2s ease;
+  }
+  .chip:hover { transform: translateY(-1px); }
+  .chip:active { transform: scale(0.96); }
+  .chip[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+  .icon-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 18px;
+    display: grid;
+    place-items: center;
+    transition: background 0.2s ease, transform 0.12s ease;
+  }
+  .icon-btn:hover { background: var(--display-bg); }
+  .icon-btn:active { transform: scale(0.92); }
+
+  /* ---------- Display ---------- */
+  .display {
+    background: var(--display-bg);
+    border-radius: 16px;
+    padding: 12px 14px;
+    min-height: 130px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .expression {
+    font-size: 15px;
+    color: var(--muted);
+    min-height: 20px;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .result {
+    font-size: 44px;
+    font-weight: 500;
+    text-align: right;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.2s ease;
+  }
+  .result.error { color: var(--danger); font-size: 22px; }
+
+  .memory-indicator {
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 700;
+    min-height: 14px;
+    text-align: left;
+  }
+
+  /* ---------- Keypad ---------- */
+  .keypad {
+    display: grid;
+    gap: 10px;
+  }
+
+  .keypad.basic { grid-template-columns: repeat(4, 1fr); }
+  .keypad.scientific { grid-template-columns: repeat(5, 1fr); }
+
+  .sci-only { display: none; }
+  .scientific-on .sci-only { display: contents; }
+  .scientific-on .sci-only.sci-block { display: block; }
+
+  button.key {
+    border: none;
+    border-radius: 14px;
+    height: 56px;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--key-num-text);
+    background: var(--key-num);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+    transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    min-width: 0;
+  }
+
+  button.key:hover { filter: brightness(1.04); transform: translateY(-1px); }
+  button.key:active { transform: translateY(1px) scale(0.97); box-shadow: none; }
+
+  button.key.num { background: var(--key-num); color: var(--key-num-text); }
+  button.key.op { background: var(--key-op); color: var(--key-op-text); font-size: 22px; font-weight: 600; }
+  button.key.fn { background: var(--key-fn); color: var(--key-fn-text); font-size: 15px; font-weight: 600; }
+  button.key.eq { background: var(--key-eq); color: var(--key-eq-text); font-size: 22px; font-weight: 600; }
+  button.key.wide { grid-column: span 2; }
+  button.key.mem { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+  button.key.active-toggle { background: var(--accent); color: #fff; }
+
+  button.key:focus-visible,
+  .chip:focus-visible,
+  .icon-btn:focus-visible,
+  .history-item:focus-visible,
+  .clear-history:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  sup { font-size: 0.6em; vertical-align: super; line-height: 0; }
+
+  /* ---------- History panel ---------- */
+  .history {
+    width: 0;
+    opacity: 0;
+    overflow: hidden;
+    background: var(--panel);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    transition: width 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
+    padding: 0;
+  }
+  .history.open {
+    width: 240px;
+    opacity: 1;
+    padding: 16px;
+  }
+  .history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .history-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .clear-history {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 13px;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+  }
+  .history-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    max-height: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .history-item {
+    border: none;
+    background: var(--display-bg);
+    color: var(--text);
+    text-align: right;
+    border-radius: 10px;
+    padding: 8px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.1s ease, background 0.2s ease;
+  }
+  .history-item:hover { transform: translateX(-2px); }
+  .history-item:active { transform: scale(0.98); }
+  .history-expr { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-result { display: block; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 20px 0; }
+
+  .history-toggle-wrap { display: flex; justify-content: center; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 720px) {
+    .app { flex-direction: column; max-width: 420px; }
+    .history.open { width: 100%; }
+  }
+
+  @media (max-width: 380px) {
+    button.key { height: 50px; font-size: 16px; }
+    button.key.op, button.key.eq { font-size: 20px; }
+    .result { font-size: 36px; }
+  }
+
+  /* Reduce motion for users who prefer it */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <main class="calculator" aria-label="Calculator">
+
+    <!-- Top bar: theme, scientific toggle, history toggle -->
+    <div class="topbar">
+      <div class="topbar-group">
+        <button class="chip" id="sciToggle" aria-pressed="false" aria-controls="calcKeypad" title="Toggle scientific mode">Scientific</button>
+        <button class="chip" id="degRadToggle" aria-pressed="false" aria-label="Angle mode: degrees. Switch to radians" title="Toggle DEG/RAD" style="display:none">DEG</button>
+      </div>
+      <div class="topbar-group">
+        <button class="icon-btn" id="historyToggle" aria-expanded="false" aria-controls="historyPanel" aria-label="Show calculation history" title="History">&#128339;</button>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle light or dark theme" title="Toggle theme">&#9680;</button>
+      </div>
+    </div>
+
+    <!-- Display -->
+    <section class="display" aria-live="polite" aria-atomic="true">
+      <div class="memory-indicator" id="memIndicator" aria-label="Memory"></div>
+      <div class="expression" id="expression" aria-label="Current expression"></div>
+      <div class="result" id="result" role="status">0</div>
+    </section>
+
+    <!-- Keypad -->
+    <div class="keypad basic" id="calcKeypad" role="group" aria-label="Calculator keys">
+
+      <!-- Scientific row group (hidden in basic mode) -->
+      <button class="key fn sci-only sci-block" data-action="sin" aria-label="sine">sin</button>
+      <button class="key fn sci-only sci-block" data-action="cos" aria-label="cosine">cos</button>
+      <button class="key fn sci-only sci-block" data-action="tan" aria-label="tangent">tan</button>
+      <button class="key fn sci-only sci-block" data-action="pi" aria-label="pi constant">π</button>
+      <button class="key fn sci-only sci-block" data-action="e" aria-label="Euler's number e">e</button>
+
+      <button class="key fn sci-only sci-block" data-action="asin" aria-label="inverse sine">sin<sup>−1</sup></button>
+      <button class="key fn sci-only sci-block" data-action="acos" aria-label="inverse cosine">cos<sup>−1</sup></button>
+      <button class="key fn sci-only sci-block" data-action="atan" aria-label="inverse tangent">tan<sup>−1</sup></button>
+      <button class="key fn sci-only sci-block" data-action="log" aria-label="base 10 logarithm">log</button>
+      <button class="key fn sci-only sci-block" data-action="ln" aria-label="natural logarithm">ln</button>
+
+      <button class="key fn sci-only sci-block" data-action="pow" aria-label="x to the power of y">x<sup>y</sup></button>
+      <button class="key fn sci-only sci-block" data-action="square" aria-label="square">x<sup>2</sup></button>
+      <button class="key fn sci-only sci-block" data-action="sqrt" aria-label="square root">√x</button>
+      <button class="key fn sci-only sci-block" data-action="cbrt" aria-label="cube root">∛x</button>
+      <button class="key fn sci-only sci-block" data-action="tenpow" aria-label="10 to the power of x">10<sup>x</sup></button>
+
+      <button class="key fn sci-only sci-block" data-action="exp" aria-label="e to the power of x">e<sup>x</sup></button>
+      <button class="key fn sci-only sci-block" data-action="factorial" aria-label="factorial">n!</button>
+      <button class="key fn sci-only sci-block" data-action="reciprocal" aria-label="reciprocal">1/x</button>
+      <button class="key fn sci-only sci-block" data-action="abs" aria-label="absolute value">|x|</button>
+      <button class="key fn sci-only sci-block" data-action="lparen" aria-label="open parenthesis">(</button>
+
+      <button class="key fn sci-only sci-block" data-action="rparen" aria-label="close parenthesis">)</button>
+      <button class="key mem sci-only sci-block" data-action="mc" aria-label="memory clear">MC</button>
+      <button class="key mem sci-only sci-block" data-action="mr" aria-label="memory recall">MR</button>
+      <button class="key mem sci-only sci-block" data-action="mplus" aria-label="memory add">M+</button>
+      <button class="key mem sci-only sci-block" data-action="mminus" aria-label="memory subtract">M−</button>
+
+      <!-- Basic keypad rows (always visible) -->
+      <button class="key fn" data-action="clear" aria-label="All clear">AC</button>
+      <button class="key fn" data-action="backspace" aria-label="Backspace">⌫</button>
+      <button class="key fn" data-action="percent" aria-label="percent">%</button>
+      <button class="key op" data-action="divide" aria-label="divide">÷</button>
+
+      <button class="key num" data-action="7" aria-label="7">7</button>
+      <button class="key num" data-action="8" aria-label="8">8</button>
+      <button class="key num" data-action="9" aria-label="9">9</button>
+      <button class="key op" data-action="multiply" aria-label="multiply">×</button>
+
+      <button class="key num" data-action="4" aria-label="4">4</button>
+      <button class="key num" data-action="5" aria-label="5">5</button>
+      <button class="key num" data-action="6" aria-label="6">6</button>
+      <button class="key op" data-action="subtract" aria-label="subtract">−</button>
+
+      <button class="key num" data-action="1" aria-label="1">1</button>
+      <button class="key num" data-action="2" aria-label="2">2</button>
+      <button class="key num" data-action="3" aria-label="3">3</button>
+      <button class="key op" data-action="add" aria-label="add">+</button>
+
+      <button class="key num" data-action="sign" aria-label="toggle sign">+/−</button>
+      <button class="key num" data-action="0" aria-label="0">0</button>
+      <button class="key num" data-action="decimal" aria-label="decimal point">.</button>
+      <button class="key eq" data-action="equals" aria-label="equals">=</button>
+    </div>
+  </main>
+
+  <!-- History panel -->
+  <aside class="history" id="historyPanel" aria-label="Calculation history">
+    <div class="history-header">
+      <h2>History</h2>
+      <button class="clear-history" id="clearHistory">Clear</button>
+    </div>
+    <ul class="history-list" id="historyList"></ul>
+  </aside>
+</div>
+
+<!-- Screen reader announcements for errors/memory -->
+<div class="sr-only" id="announcer" aria-live="assertive"></div>
+
+<script>
+/* =====================================================================
+   1. STATE
+   Single source of truth. The UI only ever renders from this object.
+   ===================================================================== */
+const state = {
+  display: "0",          // what the big number shows
+  expression: "",        // the building expression shown above the result
+  tokens: [],            // pending tokens: numbers and operators, e.g. ["2", "+", "3", "×"]
+  justEvaluated: false,  // true right after "=" so the next digit starts fresh
+  awaitingOperand: false,// true after an operator so the next digit starts a new number
+  error: false,          // true when showing an error
+  memory: 0,             // value stored with MC/MR/M+/M−
+  memoryActive: false,
+  angleMode: "DEG",      // "DEG" or "RAD"
+  scientific: false,
+  history: [],           // { expression, result } newest first, max 20
+  parenDepth: 0,         // open parentheses count
+};
+
+const HISTORY_LIMIT = 20;
+const MAX_DIGITS = 12;   // max significant characters on display before switching to scientific notation
+
+/* =====================================================================
+   2. MATH ENGINE (pure functions, easy to test)
+   None of these touch the DOM or the state object.
+   ===================================================================== */
+
+/**
+ * Round away floating-point noise, e.g. 0.1 + 0.2 -> 0.3.
+ * Works by rounding to 12 significant digits, then stripping trailing zeros.
+ */
+function cleanFloat(n) {
+  if (!Number.isFinite(n)) return n;
+  if (n === 0) return 0; // also normalises -0 to 0
+  return parseFloat(n.toPrecision(12));
+}
+
+/**
+ * Format a number for display. Uses scientific notation for very large or
+ * very small magnitudes, and trims the result so it fits within MAX_DIGITS.
+ */
+function formatNumber(n) {
+  if (typeof n !== "number" || !Number.isFinite(n)) return "Error";
+  const cleaned = cleanFloat(n);
+  const abs = Math.abs(cleaned);
+
+  if (cleaned === 0) return "0";
+
+  // Scientific notation for very large (>= 1e12) or very small (< 1e-9) values
+  if (abs >= 1e12 || abs < 1e-9) {
+    return cleaned.toExponential(6).replace(/\.?0+e/, "e").replace("e+", "e");
+  }
+
+  let str = String(cleaned);
+
+  // Too many characters? Reduce precision to fit.
+  if (str.replace(/[-.]/g, "").length > MAX_DIGITS) {
+    str = cleaned.toPrecision(MAX_DIGITS).replace(/\.?0+$/, "");
+  }
+  return str;
+}
+
+/** Factorial: integers from 0 to 170 only. Returns NaN for anything else. */
+function factorial(n) {
+  if (!Number.isInteger(n) || n < 0) return NaN;
+  if (n > 170) return Infinity;
+  let result = 1;
+  for (let i = 2; i <= n; i++) result *= i;
+  return result;
+}
+
+/** Convert an angle value to radians based on the current mode. */
+function toRadians(value, mode) {
+  return mode === "DEG" ? (value * Math.PI) / 180 : value;
+}
+
+/** Convert an angle result from radians to the current mode. */
+function fromRadians(value, mode) {
+  return mode === "DEG" ? (value * 180) / Math.PI : value;
+}
+
+/**
+ * Apply a unary function (one input, one output).
+ * Returns { value } on success or { error } with a message on failure.
+ */
+function applyUnary(name, x, angleMode) {
+  switch (name) {
+    case "sin":  return { value: Math.sin(toRadians(x, angleMode)) };
+    case "cos":  return { value: Math.cos(toRadians(x, angleMode)) };
+    case "tan": {
+      // tan is undefined at odd multiples of 90 degrees (or pi/2 radians)
+      const r = toRadians(x, angleMode);
+      const c = Math.cos(r);
+      if (Math.abs(c) < 1e-12) return { error: "Undefined" };
+      return { value: Math.tan(r) };
+    }
+    case "asin":
+      if (x < -1 || x > 1) return { error: "Domain error" };
+      return { value: fromRadians(Math.asin(x), angleMode) };
+    case "acos":
+      if (x < -1 || x > 1) return { error: "Domain error" };
+      return { value: fromRadians(Math.acos(x), angleMode) };
+    case "atan":
+      return { value: fromRadians(Math.atan(x), angleMode) };
+    case "log":
+      if (x <= 0) return { error: "Domain error" };
+      return { value: Math.log10(x) };
+    case "ln":
+      if (x <= 0) return { error: "Domain error" };
+      return { value: Math.log(x) };
+    case "sqrt":
+      if (x < 0) return { error: "Domain error" };
+      return { value: Math.sqrt(x) };
+    case "cbrt":
+      return { value: Math.cbrt(x) };
+    case "square":
+      return { value: x * x };
+    case "tenpow":
+      return { value: Math.pow(10, x) };
+    case "exp":
+      return { value: Math.exp(x) };
+    case "factorial": {
+      if (!Number.isInteger(x)) return { error: "Needs integer" };
+      if (x < 0) return { error: "Needs n ≥ 0" };
+      const f = factorial(x);
+      if (!Number.isFinite(f)) return { error: "Overflow" };
+      return { value: f };
+    }
+    case "reciprocal":
+      if (x === 0) return { error: "Divide by zero" };
+      return { value: 1 / x };
+    case "abs":
+      return { value: Math.abs(x) };
+    case "percent":
+      return { value: x / 100 };
+    default:
+      return { error: "Unknown function" };
+  }
+}
+
+/**
+ * Apply a binary operator (two inputs, one output).
+ * Returns { value } or { error }.
+ */
+function applyBinary(a, op, b) {
+  switch (op) {
+    case "+": return { value: a + b };
+    case "-": return { value: a - b };
+    case "×": return { value: a * b };
+    case "÷":
+      if (b === 0) return { error: "Divide by zero" };
+      return { value: a / b };
+    case "^": return { value: Math.pow(a, b) };
+    default:  return { error: "Unknown operator" };
+  }
+}
+
+/** Operator precedence: higher binds tighter. */
+const PRECEDENCE = { "+": 1, "-": 1, "×": 2, "÷": 2, "^": 3 };
+const RIGHT_ASSOCIATIVE = { "^": true };
+
+/**
+ * Evaluate an infix token list using the shunting-yard algorithm.
+ * Tokens are strings: numbers as strings ("3.14"), operators ("+", "×", ...),
+ * parens ("(" and ")"), and unary tokens prefixed with "u" for negation.
+ * Returns { value } or { error }.
+ */
+function evaluateTokens(tokens) {
+  const output = [];   // RPN output queue
+  const ops = [];      // operator stack
+
+  for (const tok of tokens) {
+    if (isNumberToken(tok)) {
+      output.push(parseFloat(tok));
+    } else if (tok === "(") {
+      ops.push(tok);
+    } else if (tok === ")") {
+      while (ops.length && ops[ops.length - 1] !== "(") output.push(ops.pop());
+      if (!ops.length) return { error: "Mismatched ( )" };
+      ops.pop(); // discard "("
+    } else if (tok === "neg") {
+      // Unary minus, handled with high precedence
+      ops.push(tok);
+    } else if (PRECEDENCE[tok] !== undefined) {
+      while (ops.length) {
+        const top = ops[ops.length - 1];
+        if (top === "(") break;
+        const pTop = top === "neg" ? 4 : PRECEDENCE[top];
+        const pCur = PRECEDENCE[tok];
+        if (pTop > pCur || (pTop === pCur && !RIGHT_ASSOCIATIVE[tok])) {
+          output.push(ops.pop());
+        } else break;
+      }
+      ops.push(tok);
+    } else {
+      return { error: "Bad token" };
+    }
+  }
+
+  while (ops.length) {
+    const op = ops.pop();
+    if (op === "(") return { error: "Mismatched ( )" };
+    output.push(op);
+  }
+
+  // Evaluate the RPN output
+  const stack = [];
+  for (const item of output) {
+    if (typeof item === "number") {
+      stack.push(item);
+    } else if (item === "neg") {
+      if (stack.length < 1) return { error: "Syntax error" };
+      stack.push(-stack.pop());
+    } else {
+      if (stack.length < 2) return { error: "Syntax error" };
+      const b = stack.pop();
+      const a = stack.pop();
+      const res = applyBinary(a, item, b);
+      if (res.error) return res;
+      stack.push(res.value);
+    }
+  }
+
+  if (stack.length !== 1) return { error: "Syntax error" };
+  return { value: stack[0] };
+}
+
+/** True if a token is a numeric literal (including a decimal point). */
+function isNumberToken(tok) {
+  return typeof tok === "string" && /^-?\d*\.?\d+$|^-?\d+\.?$/.test(tok);
+}
+
+/* =====================================================================
+   3. STATE HELPERS (pure-ish; they only change `state`)
+   ===================================================================== */
+
+function resetAll() {
+  state.display = "0";
+  state.expression = "";
+  state.tokens = [];
+  state.justEvaluated = false;
+  state.awaitingOperand = false;
+  state.error = false;
+  state.parenDepth = 0;
+}
+
+function setError(message) {
+  state.error = true;
+  state.display = message;
+  state.tokens = [];
+  state.expression = "";
+  state.justEvaluated = true;
+  state.awaitingOperand = false;
+  state.parenDepth = 0;
+}
+
+/** Recent history: newest first, capped at HISTORY_LIMIT. */
+function pushHistory(expression, result) {
+  state.history.unshift({ expression, result });
+  if (state.history.length > HISTORY_LIMIT) state.history.length = HISTORY_LIMIT;
+}
+
+/** Human-readable version of tokens for the expression line. */
+function tokensToString(tokens) {
+  return tokens.map(t => (t === "neg" ? "−" : t)).join(" ");
+}
+
+/** Current display value as a number, or null if not parsable. */
+function currentValue() {
+  const n = parseFloat(state.display);
+  return Number.isFinite(n) ? n : null;
+}
+
+/* =====================================================================
+   4. ACTIONS (user intent -> state changes)
+   Each action is named after what the user did.
+   ===================================================================== */
+
+function inputDigit(d) {
+  if (state.error) { resetAll(); }
+  if (state.justEvaluated) {
+    resetAll();
+  }
+  if (state.awaitingOperand) {
+    state.display = d;
+    state.awaitingOperand = false;
+    return;
+  }
+  // Replace a lone "0" (but keep "0." intact)
+  if (state.display === "0") {
+    state.display = d;
+  } else if (state.display.replace(/[-.]/g, "").length < MAX_DIGITS) {
+    state.display += d;
+  }
+}
+
+function inputDecimal() {
+  if (state.error) resetAll();
+  if (state.justEvaluated) resetAll();
+  if (state.awaitingOperand) {
+    state.display = "0.";
+    state.awaitingOperand = false;
+    return;
+  }
+  if (!state.display.includes(".")) state.display += ".";
+}
+
+function toggleSign() {
+  if (state.error) return;
+  if (state.display === "0") return;
+  state.display = state.display.startsWith("-")
+    ? state.display.slice(1)
+    : "-" + state.display;
+  // If we just produced a result, editing it means it's now a fresh operand
+  if (state.justEvaluated) state.justEvaluated = false;
+}
+
+function backspace() {
+  if (state.error) { resetAll(); return; }
+  if (state.justEvaluated || state.awaitingOperand) return;
+  state.display = state.display.length > 1 ? state.display.slice(0, -1) : "0";
+  if (state.display === "-") state.display = "0";
+}
+
+function inputOperator(op) {
+  if (state.error) return;
+  const value = currentValue();
+  if (value === null) return;
+
+  // If we just evaluated, continue the chain using the result
+  if (state.justEvaluated) {
+    state.tokens = [formatNumber(value)];
+    state.justEvaluated = false;
+  }
+
+  // If the user is replacing the previous operator, swap it
+  if (state.awaitingOperand && state.tokens.length) {
+    const last = state.tokens[state.tokens.length - 1];
+    if (PRECEDENCE[last] !== undefined) {
+      state.tokens[state.tokens.length - 1] = op;
+      state.expression = tokensToString(state.tokens);
+      return;
+    }
+  }
+
+  // Push the current number, then the operator
+  if (!state.awaitingOperand) {
+    state.tokens.push(state.display);
+  }
+  state.tokens.push(op);
+  state.awaitingOperand = true;
+  state.expression = tokensToString(state.tokens);
+}
+
+function openParen() {
+  if (state.error) resetAll();
+  if (state.justEvaluated) {
+    state.tokens = [];
+    state.justEvaluated = false;
+  }
+  // Implicit multiplication: "2(" becomes "2 × (" when an operand precedes
+  if (!state.awaitingOperand && state.tokens.length && state.display !== "") {
+    state.tokens.push(state.display);
+    state.tokens.push("×");
+  } else if (state.awaitingOperand) {
+    // nothing to push: "(" follows an operator directly
+  } else {
+    // start of expression
+  }
+  state.tokens.push("(");
+  state.parenDepth++;
+  state.display = "0";
+  state.awaitingOperand = true;
+  state.expression = tokensToString(state.tokens);
+}
+
+function closeParen() {
+  if (state.error) return;
+  if (state.parenDepth === 0) return;
+  if (state.awaitingOperand && state.tokens[state.tokens.length - 1] === "(") return;
+  if (!state.awaitingOperand) state.tokens.push(state.display);
+  state.tokens.push(")");
+  state.parenDepth--;
+  state.awaitingOperand = false;
+  state.display = "0";
+  state.expression = tokensToString(state.tokens);
+}
+
+function equals() {
+  if (state.error) return;
+  if (state.tokens.length === 0 && !state.awaitingOperand) {
+    // Nothing to evaluate; "=" on a bare number just keeps it
+    state.justEvaluated = true;
+    return;
+  }
+
+  const tokens = [...state.tokens];
+  if (!state.awaitingOperand) tokens.push(state.display);
+
+  // Close any open parentheses automatically
+  for (let i = 0; i < state.parenDepth; i++) tokens.push(")");
+
+  const fullExpr = tokensToString(tokens);
+  const res = evaluateTokens(tokens);
+
+  if (res.error) {
+    setError(res.error);
+    return;
+  }
+
+  const value = cleanFloat(res.value);
+  if (!Number.isFinite(value)) {
+    setError("Overflow");
+    return;
+  }
+
+  pushHistory(fullExpr, formatNumber(value));
+  state.expression = fullExpr + " =";
+  state.display = formatNumber(value);
+  state.tokens = [];
+  state.parenDepth = 0;
+  state.awaitingOperand = false;
+  state.justEvaluated = true;
+}
+
+/** Apply a unary function to the current display value. */
+function applyFunction(name) {
+  if (state.error) return;
+  const value = currentValue();
+  if (value === null) return;
+
+  // Constants: display replaces value
+  if (name === "pi") { return insertValue(Math.PI, "π"); }
+  if (name === "e") { return insertValue(Math.E, "e"); }
+
+  // Binary power: stash base and wait for exponent
+  if (name === "pow") {
+    if (state.justEvaluated) { state.tokens = []; state.justEvaluated = false; }
+    if (!state.awaitingOperand) state.tokens.push(state.display);
+    state.tokens.push("^");
+    state.awaitingOperand = true;
+    state.expression = tokensToString(state.tokens);
+    return;
+  }
+
+  const res = applyUnary(name, value, state.angleMode);
+  if (res.error) { setError(res.error); return; }
+
+  const newValue = cleanFloat(res.value);
+  const label = `${name}(${state.display})`;
+  pushHistory(label, formatNumber(newValue));
+  state.expression = label;
+  state.display = formatNumber(newValue);
+  state.justEvaluated = true;
+  state.awaitingOperand = false;
+}
+
+/** Insert a constant or a computed value as the current operand. */
+function insertValue(v, label) {
+  if (state.justEvaluated || state.error) resetAll();
+  state.display = formatNumber(v);
+  state.awaitingOperand = false;
+}
+
+function percent() {
+  if (state.error) return;
+  const value = currentValue();
+  if (value === null) return;
+
+  // Inside a chain like "200 + 10%", percent means "10% of the left operand"
+  const last = state.tokens[state.tokens.length - 1];
+  if (state.tokens.length >= 2 && (last === "+" || last === "-") && !state.awaitingOperand) {
+    const base = evaluateTokens(state.tokens.slice(0, -1));
+    if (!base.error) {
+      state.display = formatNumber(cleanFloat(base.value * value / 100));
+      return;
+    }
+  }
+  const res = applyUnary("percent", value);
+  state.display = formatNumber(cleanFloat(res.value));
+  state.justEvaluated = false;
+}
+
+function clearAll() {
+  resetAll();
+}
+
+/* ---------- Memory ---------- */
+function memoryClear() {
+  state.memory = 0;
+  state.memoryActive = false;
+}
+function memoryRecall() {
+  if (state.error) return;
+  state.display = formatNumber(state.memory);
+  state.awaitingOperand = false;
+  state.justEvaluated = false;
+}
+function memoryAdd() {
+  const v = currentValue();
+  if (v === null) return;
+  state.memory = cleanFloat(state.memory + v);
+  state.memoryActive = true;
+}
+function memorySubtract() {
+  const v = currentValue();
+  if (v === null) return;
+  state.memory = cleanFloat(state.memory - v);
+  state.memoryActive = true;
+}
+
+/** Reuse a history entry: put its result in the display, starting fresh. */
+function recallHistory(index) {
+  const entry = state.history[index];
+  if (!entry) return;
+  resetAll();
+  state.display = entry.result;
+  state.justEvaluated = true;
+  state.expression = entry.expression;
+}
+
+/* =====================================================================
+   5. UI RENDERING
+   Reads from state and updates the DOM. Never mutates state.
+   ===================================================================== */
+
+const els = {
+  app: document.getElementById("app"),
+  result: document.getElementById("result"),
+  expression: document.getElementById("expression"),
+  memIndicator: document.getElementById("memIndicator"),
+  keypad: document.getElementById("calcKeypad"),
+  sciToggle: document.getElementById("sciToggle"),
+  degRadToggle: document.getElementById("degRadToggle"),
+  themeToggle: document.getElementById("themeToggle"),
+  historyToggle: document.getElementById("historyToggle"),
+  historyPanel: document.getElementById("historyPanel"),
+  historyList: document.getElementById("historyList"),
+  clearHistory: document.getElementById("clearHistory"),
+  announcer: document.getElementById("announcer"),
+};
+
+/** Shrink the font when the display is long so it always fits. */
+function fitResultText() {
+  const el = els.result;
+  el.classList.toggle("error", state.error);
+  const len = state.display.length;
+  let size = 44;
+  if (len > 8) size = 36;
+  if (len > 11) size = 28;
+  if (len > 14) size = 22;
+  if (state.error) size = 22;
+  el.style.fontSize = size + "px";
+}
+
+function render() {
+  els.result.textContent = state.display;
+  fitResultText();
+  els.expression.textContent = state.expression;
+  els.memIndicator.textContent = state.memoryActive ? "M" : "";
+
+  els.sciToggle.setAttribute("aria-pressed", String(state.scientific));
+  els.app.classList.toggle("scientific-on", state.scientific);
+  els.keypad.classList.toggle("scientific", state.scientific);
+  els.keypad.classList.toggle("basic", !state.scientific);
+
+  els.degRadToggle.style.display = state.scientific ? "" : "none";
+  els.degRadToggle.textContent = state.angleMode;
+  els.degRadToggle.setAttribute("aria-pressed", String(state.angleMode === "RAD"));
+  els.degRadToggle.setAttribute(
+    "aria-label",
+    `Angle mode: ${state.angleMode === "DEG" ? "degrees" : "radians"}. Switch to ${state.angleMode === "DEG" ? "radians" : "degrees"}`
+  );
+
+  renderHistory();
+}
+
+function renderHistory() {
+  els.historyList.innerHTML = "";
+  if (state.history.length === 0) {
+    const li = document.createElement("li");
+    li.className = "history-empty";
+    li.textContent = "No calculations yet";
+    els.historyList.appendChild(li);
+    return;
+  }
+  state.history.forEach((entry, i) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.className = "history-item";
+    btn.dataset.index = String(i);
+    btn.setAttribute("aria-label", `${entry.expression} equals ${entry.result}. Reuse result.`);
+
+    const expr = document.createElement("span");
+    expr.className = "history-expr";
+    expr.textContent = entry.expression;
+
+    const res = document.createElement("span");
+    res.className = "history-result";
+    res.textContent = entry.result;
+
+    btn.append(expr, res);
+    li.appendChild(btn);
+    els.historyList.appendChild(li);
+  });
+}
+
+function announce(message) {
+  els.announcer.textContent = "";
+  // Small delay so repeated identical messages are still read out
+  setTimeout(() => { els.announcer.textContent = message; }, 30);
+}
+
+/* =====================================================================
+   6. EVENT HANDLING
+   Maps user input (clicks, taps, keys) to actions, then re-renders.
+   ===================================================================== */
+
+/** Single dispatcher: every input path ends up here. */
+function dispatch(action) {
+  switch (action) {
+    case "0": case "1": case "2": case "3": case "4":
+    case "5": case "6": case "7": case "8": case "9":
+      inputDigit(action); break;
+    case "decimal":   inputDecimal(); break;
+    case "add":       inputOperator("+"); break;
+    case "subtract":  inputOperator("-"); break;
+    case "multiply":  inputOperator("×"); break;
+    case "divide":    inputOperator("÷"); break;
+    case "equals":    equals(); break;
+    case "clear":     clearAll(); break;
+    case "backspace": backspace(); break;
+    case "sign":      toggleSign(); break;
+    case "percent":   percent(); break;
+    case "lparen":    openParen(); break;
+    case "rparen":    closeParen(); break;
+    case "mc":        memoryClear(); break;
+    case "mr":        memoryRecall(); break;
+    case "mplus":     memoryAdd(); break;
+    case "mminus":    memorySubtract(); break;
+    case "pow":       applyFunction("pow"); break;
+    default:          applyFunction(action); break;
+  }
+
+  // Announce errors to screen readers
+  if (state.error) announce("Error: " + state.display);
+  render();
+}
+
+// Button clicks (and taps) on the keypad
+els.keypad.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  dispatch(btn.dataset.action);
+});
+
+// Keyboard support
+const KEY_MAP = {
+  "0": "0", "1": "1", "2": "2", "3": "3", "4": "4",
+  "5": "5", "6": "6", "7": "7", "8": "8", "9": "9",
+  ".": "decimal", ",": "decimal",
+  "+": "add", "-": "subtract",
+  "*": "multiply", "x": "multiply", "X": "multiply",
+  "/": "divide",
+  "Enter": "equals", "=": "equals",
+  "Escape": "clear",
+  "Backspace": "backspace",
+  "%": "percent",
+  "(": "lparen", ")": "rparen",
+};
+
+document.addEventListener("keydown", (e) => {
+  // Let the user type into nothing else; the page has no inputs,
+  // but avoid hijacking browser shortcuts like Ctrl+R or Cmd+C.
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  const action = KEY_MAP[e.key];
+  if (!action) return;
+
+  // Keep Enter from activating a focused history button or other control
+  if (e.key === "Enter" && e.target.closest && e.target.closest(".history-item")) return;
+
+  e.preventDefault();
+  dispatch(action);
+
+  // Visual feedback: briefly "press" the matching on-screen button
+  flashKey(action);
+});
+
+/** Briefly highlight the on-screen key that matches a keyboard press. */
+function flashKey(action) {
+  const btn = els.keypad.querySelector(`button[data-action="${action}"]`);
+  if (!btn) return;
+  btn.classList.add("pressed");
+  setTimeout(() => btn.classList.remove("pressed"), 120);
+}
+
+// Scientific toggle
+els.sciToggle.addEventListener("click", () => {
+  state.scientific = !state.scientific;
+  render();
+});
+
+// DEG/RAD toggle
+els.degRadToggle.addEventListener("click", () => {
+  state.angleMode = state.angleMode === "DEG" ? "RAD" : "DEG";
+  render();
+});
+
+// Theme toggle (persisted in localStorage)
+const THEME_KEY = "calc-theme";
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  els.themeToggle.setAttribute("aria-label", `Switch to ${theme === "dark" ? "light" : "dark"} theme`);
+}
+els.themeToggle.addEventListener("click", () => {
+  const current = document.documentElement.getAttribute("data-theme") ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const next = current === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch (_) { /* storage may be blocked */ }
+});
+
+// History panel toggle
+els.historyToggle.addEventListener("click", () => {
+  const open = !els.historyPanel.classList.contains("open");
+  els.historyPanel.classList.toggle("open", open);
+  els.historyToggle.setAttribute("aria-expanded", String(open));
+});
+
+// Clear history
+els.clearHistory.addEventListener("click", () => {
+  state.history = [];
+  render();
+});
+
+// Click a history entry to reuse its result
+els.historyList.addEventListener("click", (e) => {
+  const item = e.target.closest(".history-item");
+  if (!item) return;
+  recallHistory(Number(item.dataset.index));
+  render();
+});
+
+/* ---------- Startup ---------- */
+(function init() {
+  // Restore saved theme, or follow the system preference
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (_) { /* ignore */ }
+  if (saved === "light" || saved === "dark") applyTheme(saved);
+  else applyTheme(window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+  render();
+})();
+</script>
+
+</body>
+</html>
